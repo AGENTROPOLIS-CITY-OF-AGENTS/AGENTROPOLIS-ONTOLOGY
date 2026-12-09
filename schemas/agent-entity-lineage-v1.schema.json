@@ -1,0 +1,283 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://agentropolis.example/schemas/agent-entity-lineage-v1.schema.json",
+  "title": "AGENTROPOLIS AGENT-ENTITY Lineage v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "lineage_id",
+    "agent_entity_id",
+    "generation",
+    "progenitor",
+    "ancestry_path",
+    "blueprint_ref",
+    "lifecycle_state",
+    "birth_admission",
+    "inheritance",
+    "recorded_at"
+  ],
+  "properties": {
+    "lineage_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "agent_entity_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "generation": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "progenitor": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "id"
+      ],
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": [
+            "generative_matrix",
+            "agent_entity"
+          ]
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "ancestry_path": {
+      "description": "Ordered ids from the GenerativeMatrix to the direct progenitor.",
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "uniqueItems": true
+    },
+    "blueprint_ref": {
+      "type": "string",
+      "minLength": 1
+    },
+    "differentiation_profile_ref": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "lifecycle_state": {
+      "type": "string",
+      "enum": [
+        "genesis",
+        "gestation",
+        "differentiation",
+        "birth",
+        "maturation",
+        "generative_sovereignty",
+        "regeneration",
+        "retired"
+      ]
+    },
+    "creation_proposal_ref": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "birth_admission": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "additionalProperties": false,
+      "required": [
+        "admitted_at",
+        "authorization_ref",
+        "containment_ref",
+        "credential_ref"
+      ],
+      "properties": {
+        "admitted_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "authorization_ref": {
+          "type": "string",
+          "minLength": 1,
+          "description": "APEX54 independent authorization receipt."
+        },
+        "containment_ref": {
+          "type": "string",
+          "minLength": 1,
+          "description": "54-T containment verification receipt."
+        },
+        "credential_ref": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Newly issued credential; never the progenitor's."
+        }
+      }
+    },
+    "inheritance": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "knowledge_refs",
+        "credentials_inherited",
+        "assets_inherited",
+        "mandates_inherited",
+        "permissions_inherited",
+        "reputation_inherited"
+      ],
+      "properties": {
+        "knowledge_refs": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "uniqueItems": true
+        },
+        "dialect_ref": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "credentials_inherited": {
+          "const": false
+        },
+        "assets_inherited": {
+          "const": false
+        },
+        "mandates_inherited": {
+          "const": false
+        },
+        "permissions_inherited": {
+          "const": false
+        },
+        "reputation_inherited": {
+          "const": false
+        }
+      }
+    },
+    "creation_limits": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "offspring_quota": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "max_generation_depth": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "policy_ref": {
+          "type": "string"
+        }
+      }
+    },
+    "regeneration_refs": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "uniqueItems": true
+    },
+    "recorded_at": {
+      "type": "string",
+      "format": "date-time"
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "lifecycle_state": {
+            "enum": [
+              "genesis",
+              "gestation",
+              "differentiation"
+            ]
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "birth_admission": {
+            "type": "null"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "lifecycle_state": {
+            "enum": [
+              "birth",
+              "maturation",
+              "generative_sovereignty",
+              "regeneration"
+            ]
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "birth_admission": {
+            "type": "object"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "progenitor": {
+            "properties": {
+              "kind": {
+                "const": "generative_matrix"
+              }
+            }
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "generation": {
+            "const": 1
+          },
+          "ancestry_path": {
+            "maxItems": 1
+          }
+        }
+      },
+      "else": {
+        "required": [
+          "creation_proposal_ref"
+        ],
+        "properties": {
+          "generation": {
+            "minimum": 2
+          },
+          "ancestry_path": {
+            "minItems": 2
+          },
+          "creation_proposal_ref": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    }
+  ]
+}
