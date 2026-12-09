@@ -1,0 +1,57 @@
+{
+  "classification": "authoring checks; not independent",
+  "testResults": [
+    {
+      "name": "40 unique anatomical components",
+      "pass": true
+    },
+    {
+      "name": "all lifecycle stages deny authority",
+      "pass": true
+    },
+    {
+      "name": "gestational structures only during gestation and differentiation",
+      "pass": true
+    },
+    {
+      "name": "budget cannot exceed 100",
+      "pass": true
+    },
+    {
+      "name": "negative stage rejected",
+      "pass": true
+    },
+    {
+      "name": "invalid budget NaN rejected",
+      "pass": true
+    },
+    {
+      "name": "resource reduction affects only interpretation",
+      "pass": true
+    },
+    {
+      "name": "mesh indices bounded",
+      "pass": true
+    },
+    {
+      "name": "GLB binary header and JSON nodes",
+      "pass": true
+    },
+    {
+      "name": "GLB no gestational-only components after birth",
+      "pass": true
+    },
+    {
+      "name": "GLB rejects authority escalation",
+      "pass": true
+    },
+    {
+      "name": "GLB deterministic",
+      "pass": true
+    }
+  ],
+  "glbBytes": 475316,
+  "authority": "NONE",
+  "production": "HOLD",
+  "spendUSD": 0
+}
