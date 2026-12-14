@@ -1,0 +1,79 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "PoAg-54 offline evidence envelope P0",
+  "description": "Structural fixture schema only. External authenticated authority, signature, evidence verification and atomic replay checks required; does not authorize execution or settlement.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "version",
+    "agent_id",
+    "mission_id",
+    "authorization_id",
+    "nonce",
+    "verifier_id",
+    "action_sha256",
+    "result_sha256",
+    "evidence_sha256",
+    "compute_class",
+    "executed_at",
+    "expires_at"
+  ],
+  "properties": {
+    "version": {
+      "const": "poag54-p0"
+    },
+    "agent_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 256
+    },
+    "mission_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 256
+    },
+    "authorization_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 256
+    },
+    "nonce": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 256
+    },
+    "verifier_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 256
+    },
+    "action_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "result_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "evidence_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "compute_class": {
+      "enum": [
+        "classical",
+        "classical_simulation",
+        "quantum_inspired",
+        "physical_quantum"
+      ]
+    },
+    "executed_at": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "expires_at": {
+      "type": "integer",
+      "minimum": 0
+    }
+  }
+}
