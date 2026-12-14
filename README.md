@@ -66,6 +66,7 @@ Knowledge is hierarchical and federated: `CITY -> DISTRICT -> INSTITUTION/SYSTEM
 
 ## Key ontology contracts
 
+- [Institutional naming boundary](docs/RUNTIME_SECURITY_PROVIDER_ONTOLOGY.md#institutional-naming-boundary) — TRUST54 technical trust semantics, separate from NETERU/NTRU Studios and algorithm names. This describes the boundary, not runtime authority.
 - `docs/CONSTITUTIONAL_GOVERNANCE_ONTOLOGY.md` — Constitution, Charter, SOUL, Role, Mandate, amendment, authority-reference, and constitutional-drift semantics
 - `governance/constitutional-governance-invariants.yaml` — hard constitutional inheritance and anti-authority-drift invariants
 - `docs/DISTRICT_KNOWLEDGE_FEDERATION_ONTOLOGY.md` — district-scoped intelligence inheritance, city roll-up, cross-district resolution, and anti-flattening law
