@@ -3,6 +3,7 @@
 src/href in each published HTML page resolves to a file that is published, and every
 link into this repo's main-branch tree points at a tracked file. Exits non-zero on
 any miss."""
+import argparse
 import os
 import subprocess
 import sys
@@ -12,8 +13,9 @@ from urllib.parse import unquote, urlsplit
 
 ROOT = Path(__file__).resolve().parents[2]
 REPO_BLOB = "https://github.com/AGENTROPOLIS-CITY-OF-AGENTS/AGENTROPOLIS-ONTOLOGY/blob/main/"
-# Must match the exclusions in .github/workflows/pages.yml ("Assemble site").
-UNPUBLISHED_PREFIXES = (".github/", "scripts/ci/")
+# The release set is intentionally explicit; the staged assertion below checks
+# it against the actual artifact on every Pages build.
+PUBLIC_FILES = frozenset((".nojekyll", "index.html"))
 SKIP_SCHEMES = ("#", "mailto:", "tel:", "data:", "javascript:")
 # This is a project Pages site, served under /<repo>/. An absolute path must carry
 # that prefix to land inside the published artifact.
@@ -53,9 +55,32 @@ def normalize(rel):
 
 
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--artifact", type=Path, help="Verify the assembled Pages tree")
+    args = parser.parse_args()
     tracked = tracked_files()
-    published = {p for p in tracked if not p.startswith(UNPUBLISHED_PREFIXES)}
     errors = []
+    site_root = ROOT
+    if args.artifact is None:
+        published = PUBLIC_FILES.intersection(tracked)
+    else:
+        site_root = args.artifact
+        if not site_root.is_absolute():
+            site_root = ROOT / site_root
+        if not site_root.is_dir() or site_root.is_symlink():
+            print("ERROR staged artifact is missing or is a symlink")
+            return 1
+        entries = list(site_root.rglob("*"))
+        if any(p.is_symlink() for p in entries):
+            print("ERROR symlink in staged artifact")
+            return 1
+        published = {p.relative_to(site_root).as_posix() for p in entries}
+        if published != PUBLIC_FILES or not all(p.is_file() for p in entries):
+            print("ERROR staged artifact does not match explicit public paths")
+            return 1
+        if not published.issubset(tracked):
+            print("ERROR staged artifact contains an untracked path")
+            return 1
     for required in ("index.html", ".nojekyll"):
         if required not in published:
             errors.append(f"missing {required} at site root")
@@ -63,7 +88,7 @@ def main():
     checked = 0
     for page in pages:
         try:
-            text = (ROOT / page).read_text(encoding="utf-8")
+            text = (site_root / page).read_text(encoding="utf-8")
         except OSError as exc:
             errors.append(f"{page}: tracked page cannot be read ({type(exc).__name__})")
             continue

@@ -23,8 +23,6 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      - name: Check Pages site references
-        run: python scripts/ci/check_pages_site.py
       - name: Assemble site
         run: |
           set -euo pipefail
@@ -32,6 +30,8 @@ jobs:
           cp -- index.html .nojekyll _site/
           test -f _site/index.html && test -f _site/.nojekyll
           diff -u <(printf '%s\n' .nojekyll index.html) <(find _site -mindepth 1 -printf '%P\n' | LC_ALL=C sort)
+      - name: Check staged Pages site references
+        run: python scripts/ci/check_pages_site.py --artifact _site
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
