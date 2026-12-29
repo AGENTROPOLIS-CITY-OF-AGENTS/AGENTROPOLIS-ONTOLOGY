@@ -15,16 +15,18 @@ SKIP_DIRS = {".git", "node_modules"}
 
 def tracked_files():
     try:
-        out = subprocess.run(["git", "ls-files"], cwd=ROOT, check=True, capture_output=True, text=True).stdout
-        return [ROOT / p for p in out.splitlines() if p]
+        out = subprocess.run(["git", "ls-files", "-z"], cwd=ROOT, check=True, capture_output=True).stdout
+        return [ROOT / p for p in out.decode("utf-8").split("\0") if p]
     except Exception:
         return [p for p in ROOT.rglob("*") if p.is_file() and not SKIP_DIRS.intersection(p.parts)]
 
 
 def is_schema(path, doc):
-    if not isinstance(doc, dict):
-        return False
-    return path.name.endswith(".schema.json") or "json-schema.org" in str(doc.get("$schema", ""))
+    # Classify by file name first, so a .schema.json file whose content is not an
+    # object (for example []) is still validated, and rejected, as a schema.
+    if path.name.lower().endswith(".schema.json"):
+        return True
+    return isinstance(doc, dict) and "json-schema.org" in str(doc.get("$schema", ""))
 
 
 def main():
@@ -37,9 +39,11 @@ def main():
                 doc = json.loads(path.read_text(encoding="utf-8"))
                 counts["json"] += 1
                 if is_schema(path, doc):
+                    if not isinstance(doc, (dict, bool)):
+                        raise ValueError(f"a JSON Schema must be an object or a boolean, not {type(doc).__name__}")
                     validator_for(doc).check_schema(doc)
                     counts["schema"] += 1
-                    sid = doc.get("$id")
+                    sid = doc.get("$id") if isinstance(doc, dict) else None
                     if sid:
                         if sid in ids:
                             errors.append(f"{rel}: duplicate $id {sid} (also in {ids[sid]})")
