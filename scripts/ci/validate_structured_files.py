@@ -24,7 +24,7 @@ def tracked_files():
 def is_schema(path, doc):
     # Classify by file name first, so a .schema.json file whose content is not an
     # object (for example []) is still validated, and rejected, as a schema.
-    if path.name.endswith(".schema.json"):
+    if path.name.lower().endswith(".schema.json"):
         return True
     return isinstance(doc, dict) and "json-schema.org" in str(doc.get("$schema", ""))
 

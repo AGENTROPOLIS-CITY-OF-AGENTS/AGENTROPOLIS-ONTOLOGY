@@ -8,7 +8,7 @@ import subprocess
 import sys
 from html.parser import HTMLParser
 from pathlib import Path, PurePosixPath
-from urllib.parse import unquote, urlparse
+from urllib.parse import unquote, urlsplit
 
 ROOT = Path(__file__).resolve().parents[2]
 REPO_BLOB = "https://github.com/AGENTROPOLIS-CITY-OF-AGENTS/AGENTROPOLIS-ONTOLOGY/blob/main/"
@@ -62,8 +62,13 @@ def main():
     pages = sorted(p for p in published if p.lower().endswith((".html", ".htm")))
     checked = 0
     for page in pages:
+        try:
+            text = (ROOT / page).read_text(encoding="utf-8")
+        except OSError as exc:
+            errors.append(f"{page}: tracked page cannot be read ({type(exc).__name__})")
+            continue
         collector = RefCollector()
-        collector.feed((ROOT / page).read_text(encoding="utf-8"))
+        collector.feed(text)
         page_dir = PurePosixPath(page).parent.as_posix()
         for ref in collector.refs:
             ref = ref.strip()
@@ -71,16 +76,16 @@ def main():
                 continue
             if ref.startswith(REPO_BLOB):
                 # Repository links only need to exist in the repo, not on the site.
-                target = normalize(unquote(urlparse(ref).path)[len(urlparse(REPO_BLOB).path):])
+                target = normalize(unquote(urlsplit(ref).path)[len(urlsplit(REPO_BLOB).path):])
                 pool, kind = tracked, "repo link"
-            elif urlparse(ref).scheme or ref.startswith("//"):
+            elif urlsplit(ref).scheme or ref.startswith("//"):
                 continue  # external host, not served by this site
             else:
-                path = unquote(urlparse(ref).path)  # drops ?query and #fragment
+                path = unquote(urlsplit(ref).path)  # drops ?query and #fragment
                 if path == "":
                     joined = page  # a query-only link points at the page itself
                 elif path.startswith("/"):
-                    if path.lower() == SITE_BASE.lower()[:-1] or path.lower().startswith(SITE_BASE.lower()):
+                    if path == SITE_BASE[:-1] or path.startswith(SITE_BASE):
                         joined = path[len(SITE_BASE):]
                     else:
                         joined = None  # outside this project's site
