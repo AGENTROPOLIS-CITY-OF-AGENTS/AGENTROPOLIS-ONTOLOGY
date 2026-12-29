@@ -29,14 +29,16 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p _site
-          git ls-files -z | grep -zvE '^(\.github/|scripts/ci/)' | xargs -0 -I{} cp --parents {} _site/
+          cp -- index.html .nojekyll _site/
           test -f _site/index.html && test -f _site/.nojekyll
+          diff -u <(printf '%s\n' .nojekyll index.html) <(find _site -mindepth 1 -printf '%P\n' | LC_ALL=C sort)
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site
 
   deploy:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
     name: Deploy to GitHub Pages
     needs: build
     runs-on: ubuntu-latest
