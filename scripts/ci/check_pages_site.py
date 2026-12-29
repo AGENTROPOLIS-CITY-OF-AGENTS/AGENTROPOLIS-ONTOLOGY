@@ -1,40 +1,89 @@
 #!/usr/bin/env python3
 """Pages site check: the published root has index.html and .nojekyll, every local
-src/href in each HTML page resolves to a tracked file, and every link into this
-repo's main-branch tree points at a file that exists. Exits non-zero on any miss."""
-import re
+src/href in each published HTML page resolves to a file that is published, and every
+link into this repo's main-branch tree points at a tracked file. Exits non-zero on
+any miss."""
+import subprocess
 import sys
-from pathlib import Path
+from html.parser import HTMLParser
+from pathlib import Path, PurePosixPath
 from urllib.parse import unquote, urlparse
 
 ROOT = Path(__file__).resolve().parents[2]
 REPO_BLOB = "https://github.com/AGENTROPOLIS-CITY-OF-AGENTS/AGENTROPOLIS-ONTOLOGY/blob/main/"
-ATTR = re.compile(r'''(?:src|href)\s*=\s*["']([^"']+)["']''', re.I)
+# Must match the exclusions in .github/workflows/pages.yml ("Assemble site").
+UNPUBLISHED_PREFIXES = (".github/", "scripts/ci/")
+SKIP_SCHEMES = ("#", "mailto:", "tel:", "data:", "javascript:")
+
+
+class RefCollector(HTMLParser):
+    """Collects exact src and href attribute values; entities decoded, comments ignored."""
+
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.refs = []
+
+    def handle_starttag(self, tag, attrs):
+        for name, value in attrs:
+            if name in ("src", "href") and value:
+                self.refs.append(value)
+
+    handle_startendtag = handle_starttag
+
+
+def tracked_files():
+    out = subprocess.run(["git", "ls-files", "-z"], cwd=ROOT, check=True, capture_output=True).stdout
+    return {p for p in out.decode("utf-8").split("\0") if p}
+
+
+def normalize(rel):
+    parts = []
+    for part in PurePosixPath(rel).parts:
+        if part == "..":
+            if not parts:
+                return None  # escapes the site root
+            parts.pop()
+        elif part not in (".", ""):
+            parts.append(part)
+    return "/".join(parts)
 
 
 def main():
+    tracked = tracked_files()
+    published = {p for p in tracked if not p.startswith(UNPUBLISHED_PREFIXES)}
     errors = []
     for required in ("index.html", ".nojekyll"):
-        if not (ROOT / required).is_file():
+        if required not in published:
             errors.append(f"missing {required} at site root")
-    pages = [ROOT / "index.html"] if (ROOT / "index.html").is_file() else []
+    pages = sorted(p for p in published if p.lower().endswith((".html", ".htm")))
     checked = 0
     for page in pages:
-        for ref in ATTR.findall(page.read_text(encoding="utf-8")):
+        collector = RefCollector()
+        collector.feed((ROOT / page).read_text(encoding="utf-8"))
+        page_dir = PurePosixPath(page).parent.as_posix()
+        for ref in collector.refs:
             ref = ref.strip()
-            if ref.startswith(("#", "mailto:", "tel:", "data:", "javascript:")):
+            if not ref or ref.startswith(SKIP_SCHEMES):
                 continue
             if ref.startswith(REPO_BLOB):
-                target = ROOT / unquote(ref[len(REPO_BLOB):].split("#")[0])
+                # Repository links only need to exist in the repo, not on the site.
+                target = normalize(unquote(urlparse(ref).path)[len(urlparse(REPO_BLOB).path):])
+                pool, kind = tracked, "repo link"
             elif urlparse(ref).scheme or ref.startswith("//"):
                 continue  # external host, not served by this site
             else:
-                target = (page.parent / unquote(ref.split("#")[0].split("?")[0])).resolve()
-                if target.is_dir():
-                    target = target / "index.html"
+                path = unquote(urlparse(ref).path)  # drops ?query and #fragment
+                if path.startswith("/") or page_dir in ("", "."):
+                    joined = path.lstrip("/")
+                else:
+                    joined = f"{page_dir}/{path}"
+                target = normalize(joined)
+                if target is not None and (path.endswith("/") or target == "" or (target not in published and f"{target}/index.html" in published)):
+                    target = f"{target}/index.html" if target else "index.html"
+                pool, kind = published, "reference"
             checked += 1
-            if not target.is_file():
-                errors.append(f"{page.relative_to(ROOT)}: broken reference {ref}")
+            if target is None or target not in pool:
+                errors.append(f"{page}: broken {kind} {ref}")
     for e in errors:
         print(f"ERROR {e}")
     print(f"Pages site check: {len(pages)} page(s), {checked} local/repo references, {len(errors)} broken.")
