@@ -3,6 +3,7 @@
 src/href in each published HTML page resolves to a file that is published, and every
 link into this repo's main-branch tree points at a tracked file. Exits non-zero on
 any miss."""
+import os
 import subprocess
 import sys
 from html.parser import HTMLParser
@@ -14,6 +15,9 @@ REPO_BLOB = "https://github.com/AGENTROPOLIS-CITY-OF-AGENTS/AGENTROPOLIS-ONTOLOG
 # Must match the exclusions in .github/workflows/pages.yml ("Assemble site").
 UNPUBLISHED_PREFIXES = (".github/", "scripts/ci/")
 SKIP_SCHEMES = ("#", "mailto:", "tel:", "data:", "javascript:")
+# This is a project Pages site, served under /<repo>/. An absolute path must carry
+# that prefix to land inside the published artifact.
+SITE_BASE = "/" + os.environ.get("PAGES_BASE_PATH", "AGENTROPOLIS-ONTOLOGY").strip("/") + "/"
 
 
 class RefCollector(HTMLParser):
@@ -73,11 +77,18 @@ def main():
                 continue  # external host, not served by this site
             else:
                 path = unquote(urlparse(ref).path)  # drops ?query and #fragment
-                if path.startswith("/") or page_dir in ("", "."):
-                    joined = path.lstrip("/")
+                if path == "":
+                    joined = page  # a query-only link points at the page itself
+                elif path.startswith("/"):
+                    if path.lower() == SITE_BASE.lower()[:-1] or path.lower().startswith(SITE_BASE.lower()):
+                        joined = path[len(SITE_BASE):]
+                    else:
+                        joined = None  # outside this project's site
+                elif page_dir in ("", "."):
+                    joined = path
                 else:
                     joined = f"{page_dir}/{path}"
-                target = normalize(joined)
+                target = normalize(joined) if joined is not None else None
                 if target is not None and (path.endswith("/") or target == "" or (target not in published and f"{target}/index.html" in published)):
                     target = f"{target}/index.html" if target else "index.html"
                 pool, kind = published, "reference"
